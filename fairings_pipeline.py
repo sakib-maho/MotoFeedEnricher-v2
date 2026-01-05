@@ -51,6 +51,7 @@ COLOR_PHRASES = [
     "metallic red",
     "metallic blue",
     "metallic black",
+    "metallic green",
     "silver blue",
     "pearl white",
     "pearl black",
@@ -58,25 +59,61 @@ COLOR_PHRASES = [
     "gloss white",
     "matte black",
     "matte white",
+    "deep black",
+    "solid black",
+    "solid red",
+    "solid white",
+    "bright green",
+    "bright blue",
+    "bright red",
+    "bright white",
+    "baby blue",
+    "plasma green",
+    "plasma blue",
+    "red white",
+    "red black",
+    "white red",
+    "black red",
+    "black white",
+    "white black",
+    "red white green",
+    "red white yellow",
+    "black white red",
 ]
 
+# Comprehensive CSS color names (all standard colors)
+CSS_COLOR_NAMES = [
+    "aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black",
+    "blanchedalmond", "blue", "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse",
+    "chocolate", "coral", "cornflowerblue", "cornsilk", "crimson", "cyan", "darkblue",
+    "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkgrey", "darkkhaki",
+    "darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon",
+    "darkseagreen", "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise",
+    "darkviolet", "deeppink", "deepskyblue", "dimgray", "dimgrey", "dodgerblue", "firebrick",
+    "floralwhite", "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "gold", "goldenrod",
+    "gray", "green", "greenyellow", "grey", "honeydew", "hotpink", "indianred", "indigo",
+    "ivory", "khaki", "lavender", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue",
+    "lightcoral", "lightcyan", "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey",
+    "lightpink", "lightsalmon", "lightseagreen", "lightskyblue", "lightslategray",
+    "lightslategrey", "lightsteelblue", "lightyellow", "lime", "limegreen", "linen", "magenta",
+    "maroon", "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple",
+    "mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise",
+    "mediumvioletred", "midnightblue", "mintcream", "mistyrose", "moccasin", "navajowhite",
+    "navy", "oldlace", "olive", "olivedrab", "orange", "orangered", "orchid", "palegoldenrod",
+    "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff", "peru", "pink",
+    "plum", "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue",
+    "saddlebrown", "salmon", "sandybrown", "seagreen", "seashell", "sienna", "silver",
+    "skyblue", "slateblue", "slategray", "slategrey", "snow", "springgreen", "steelblue",
+    "tan", "teal", "thistle", "tomato", "turquoise", "violet", "wheat", "white",
+    "whitesmoke", "yellow", "yellowgreen",
+]
+
+# Common single-word colors (subset of CSS colors for quick lookup)
 COLOR_SINGLE_WORDS = [
-    "white",
-    "black",
-    "red",
-    "blue",
-    "green",
-    "yellow",
-    "orange",
-    "silver",
-    "grey",
-    "gray",
-    "gold",
-    "purple",
-    "pink",
-    "brown",
-    "lime",
-    "teal",
+    "white", "black", "red", "blue", "green", "yellow", "orange", "silver",
+    "grey", "gray", "gold", "purple", "pink", "brown", "lime", "teal",
+    "cyan", "magenta", "navy", "maroon", "olive", "coral", "tan", "beige",
+    "ivory", "cream", "pearl", "platinum",
 ]
 
 STYLE_WORDS = [
@@ -815,19 +852,107 @@ def extract_colors_and_style(title: str) -> Tuple[List[str], List[str]]:
     if not isinstance(title, str):
         title = str(title) if title is not None else ""
     t_low = title.lower()
+    t_original = title  # Keep original for better matching
 
     found_colors: List[str] = []
     found_styles: List[str] = []
     t_sep = re.sub(r"[\/\-\|_]+", " ", t_low)
 
-    for phrase in COLOR_PHRASES:
+    # First, check for multi-word color phrases (longest first to avoid partial matches)
+    sorted_phrases = sorted(COLOR_PHRASES, key=len, reverse=True)
+    for phrase in sorted_phrases:
         if phrase in t_low:
             found_colors.append(title_case_words(phrase.split()))
+            # Remove matched phrase to avoid double matching
+            t_low = t_low.replace(phrase, " ", 1)
 
+    # Extract color modifiers that combine with base colors
+    color_modifiers = ["deep", "solid", "bright", "baby", "plasma", "pearl", "gloss", "matte", "metallic", "candy"]
+    base_colors = COLOR_SINGLE_WORDS
+    
+    # Look for modifier + color combinations (e.g., "deep black", "bright green")
+    for modifier in color_modifiers:
+        for base_color in base_colors:
+            pattern = rf"\b{modifier}\s+{base_color}\b"
+            if re.search(pattern, t_low):
+                color_name = f"{modifier.capitalize()} {base_color.capitalize()}"
+                if color_name not in found_colors:
+                    found_colors.append(color_name)
+
+    # Extract standalone color words (but skip if already in a phrase)
+    # Extract CSS color names (comprehensive list) - check for compound colors first
+    # Check for multi-word CSS colors (e.g., "navy blue", "forest green", "midnight blue")
+    compound_css_colors = [
+        ("navy blue", "Navy Blue"),
+        ("forest green", "Forest Green"),
+        ("midnight blue", "Midnight Blue"),
+        ("steel blue", "Steel Blue"),
+        ("sky blue", "Sky Blue"),
+        ("royal blue", "Royal Blue"),
+        ("powder blue", "Powder Blue"),
+        ("cornflower blue", "Cornflower Blue"),
+        ("light blue", "Light Blue"),
+        ("dark blue", "Dark Blue"),
+        ("medium blue", "Medium Blue"),
+        ("pale blue", "Pale Blue"),
+        ("sea green", "Sea Green"),
+        ("spring green", "Spring Green"),
+        ("lime green", "Lime Green"),
+        ("dark green", "Dark Green"),
+        ("light green", "Light Green"),
+        ("medium green", "Medium Green"),
+        ("pale green", "Pale Green"),
+    ]
+    
+    for pattern, formatted_name in compound_css_colors:
+        if pattern in t_low:
+            if formatted_name not in found_colors:
+                found_colors.append(formatted_name)
+    
+    # Extract CSS color names (single word or compound like "darkblue")
     tokens = re.findall(r"[a-z]+", t_sep)
     for tok in tokens:
-        if tok in COLOR_SINGLE_WORDS:
-            found_colors.append(tok.capitalize())
+        # Check against comprehensive CSS color list
+        if tok in CSS_COLOR_NAMES:
+            # Check if this token is part of an already-matched phrase
+            is_part_of_phrase = False
+            for color in found_colors:
+                if tok in color.lower() and len(color) > len(tok):
+                    is_part_of_phrase = True
+                    break
+            if not is_part_of_phrase:
+                # Format the color name properly
+                if tok in COLOR_SINGLE_WORDS:
+                    found_colors.append(tok.capitalize())
+                else:
+                    # Handle compound colors like "darkblue" -> "Dark Blue"
+                    if tok.startswith("dark") and len(tok) > 4:
+                        base = tok[4:]
+                        if base in CSS_COLOR_NAMES or base in COLOR_SINGLE_WORDS:
+                            found_colors.append(f"Dark {base.capitalize()}")
+                        else:
+                            found_colors.append(tok.capitalize())
+                    elif tok.startswith("light") and len(tok) > 5:
+                        base = tok[5:]
+                        if base in CSS_COLOR_NAMES or base in COLOR_SINGLE_WORDS:
+                            found_colors.append(f"Light {base.capitalize()}")
+                        else:
+                            found_colors.append(tok.capitalize())
+                    elif tok.startswith("medium") and len(tok) > 6:
+                        base = tok[6:]
+                        if base in CSS_COLOR_NAMES or base in COLOR_SINGLE_WORDS:
+                            found_colors.append(f"Medium {base.capitalize()}")
+                        else:
+                            found_colors.append(tok.capitalize())
+                    elif tok.startswith("pale") and len(tok) > 4:
+                        base = tok[4:]
+                        if base in CSS_COLOR_NAMES or base in COLOR_SINGLE_WORDS:
+                            found_colors.append(f"Pale {base.capitalize()}")
+                        else:
+                            found_colors.append(tok.capitalize())
+                    else:
+                        # For other CSS colors, capitalize first letter
+                        found_colors.append(tok.capitalize())
     
     # Check for "unpainted" as a color/style
     if "unpainted" in t_low:
@@ -846,12 +971,86 @@ def extract_colors_and_style(title: str) -> Tuple[List[str], List[str]]:
         "blazing flame": "Blazing Flame",
         "smokin' joes": "Smokin Joes",
         "smoking joes": "Smoking Joes",
+        "red bull": "Red Bull",
     }
     for pattern, style_name in special_styles.items():
         if pattern in t_low:
             found_styles.append(style_name)
 
-    # Dynamic token extraction before "Fairings"
+    # Extract colors that appear right before "Fairings" (most common pattern)
+    # Pattern: "Model Color Fairings" or "Model Color1 Color2 Fairings"
+    # Use comprehensive CSS color list
+    before_fairings_pattern = r"(?i)([A-Z0-9\s/\-]+?)\s+((?:{})\s*(?:\s+(?:{})?)*?)\s+Fairings?\b".format(
+        "|".join(CSS_COLOR_NAMES), "|".join(CSS_COLOR_NAMES)
+    )
+    before_fairings_match = re.search(before_fairings_pattern, t_original)
+    if before_fairings_match:
+        color_part = before_fairings_match.group(2).strip()
+        # Split by common separators and extract colors
+        color_tokens = re.split(r"[\s/\-|_]+", color_part.lower())
+        for token in color_tokens:
+            token = token.strip()
+            if token in CSS_COLOR_NAMES:
+                # Format the color name properly
+                if token in COLOR_SINGLE_WORDS:
+                    color_name = token.capitalize()
+                else:
+                    # Handle compound colors
+                    if token.startswith("dark") and len(token) > 4:
+                        base = token[4:]
+                        color_name = f"Dark {base.capitalize()}" if base in CSS_COLOR_NAMES else token.capitalize()
+                    elif token.startswith("light") and len(token) > 5:
+                        base = token[5:]
+                        color_name = f"Light {base.capitalize()}" if base in CSS_COLOR_NAMES else token.capitalize()
+                    elif token.startswith("medium") and len(token) > 6:
+                        base = token[6:]
+                        color_name = f"Medium {base.capitalize()}" if base in CSS_COLOR_NAMES else token.capitalize()
+                    elif token.startswith("pale") and len(token) > 4:
+                        base = token[4:]
+                        color_name = f"Pale {base.capitalize()}" if base in CSS_COLOR_NAMES else token.capitalize()
+                    else:
+                        color_name = token.capitalize()
+                
+                if color_name not in found_colors:
+                    found_colors.append(color_name)
+    
+    # Extract standalone CSS color words that appear in the title (not part of phrases already matched)
+    # Look for colors that appear as standalone words, but prioritize phrases
+    for color_word in CSS_COLOR_NAMES:
+        # Use word boundaries to avoid partial matches
+        pattern = r"\b" + re.escape(color_word) + r"\b"
+        if re.search(pattern, t_low):
+            # Check if this color is already part of a matched phrase
+            is_part_of_phrase = False
+            for existing_color in found_colors:
+                if color_word in existing_color.lower() and len(existing_color) > len(color_word):
+                    is_part_of_phrase = True
+                    break
+            if not is_part_of_phrase:
+                # Format the color name
+                if color_word in COLOR_SINGLE_WORDS:
+                    color_name = color_word.capitalize()
+                else:
+                    # Handle compound colors
+                    if color_word.startswith("dark") and len(color_word) > 4:
+                        base = color_word[4:]
+                        color_name = f"Dark {base.capitalize()}" if base in CSS_COLOR_NAMES else color_word.capitalize()
+                    elif color_word.startswith("light") and len(color_word) > 5:
+                        base = color_word[5:]
+                        color_name = f"Light {base.capitalize()}" if base in CSS_COLOR_NAMES else color_word.capitalize()
+                    elif color_word.startswith("medium") and len(color_word) > 6:
+                        base = color_word[6:]
+                        color_name = f"Medium {base.capitalize()}" if base in CSS_COLOR_NAMES else color_word.capitalize()
+                    elif color_word.startswith("pale") and len(color_word) > 4:
+                        base = color_word[4:]
+                        color_name = f"Pale {base.capitalize()}" if base in CSS_COLOR_NAMES else color_word.capitalize()
+                    else:
+                        color_name = color_word.capitalize()
+                
+                if color_name not in found_colors:
+                    found_colors.append(color_name)
+
+    # Dynamic token extraction before "Fairings" (improved)
     dyn_colors: List[str] = []
     m = re.search(r"(?i)([A-Za-z0-9/ \-\|_]+)\s+Fairings?\b", title)
     if m:
@@ -864,7 +1063,7 @@ def extract_colors_and_style(title: str) -> Tuple[List[str], List[str]]:
             "motorcycle", "kit", "fairing", "fairings", "for", "and", "with",
             "bodywork", "set", "complete", "full", "panels", "edition", "special",
             "style", "oem", "new", "present", "custom", "candy", "metallic",
-            "bull",
+            "bull", "red", "bull", "race", "racing", "carbon", "sticker", "decal",
         }
 
         for tok in seg_tokens:
@@ -874,9 +1073,35 @@ def extract_colors_and_style(title: str) -> Tuple[List[str], List[str]]:
                 continue
             if token_looks_like_year_range(tok):
                 continue
-            if tok in COLOR_SINGLE_WORDS:
+            if tok in CSS_COLOR_NAMES:
+                # This should have been caught earlier, but double-check
+                if tok in COLOR_SINGLE_WORDS:
+                    color_name = tok.capitalize()
+                else:
+                    # Handle compound colors
+                    if tok.startswith("dark") and len(tok) > 4:
+                        base = tok[4:]
+                        color_name = f"Dark {base.capitalize()}" if base in CSS_COLOR_NAMES else tok.capitalize()
+                    elif tok.startswith("light") and len(tok) > 5:
+                        base = tok[5:]
+                        color_name = f"Light {base.capitalize()}" if base in CSS_COLOR_NAMES else tok.capitalize()
+                    elif tok.startswith("medium") and len(tok) > 6:
+                        base = tok[6:]
+                        color_name = f"Medium {base.capitalize()}" if base in CSS_COLOR_NAMES else tok.capitalize()
+                    elif tok.startswith("pale") and len(tok) > 4:
+                        base = tok[4:]
+                        color_name = f"Pale {base.capitalize()}" if base in CSS_COLOR_NAMES else tok.capitalize()
+                    else:
+                        color_name = tok.capitalize()
+                
+                if color_name not in found_colors:
+                    found_colors.append(color_name)
                 continue
             if len(tok) == 1:
+                continue
+            # Only add if it looks like a color word (common color-like patterns)
+            if tok in ["deep", "solid", "bright", "baby", "plasma"]:
+                # These are modifiers, check if next token is a color
                 continue
             dyn_colors.append(tok.capitalize())
 
@@ -895,24 +1120,96 @@ def extract_colors_and_style(title: str) -> Tuple[List[str], List[str]]:
 
 
 def clean_color_list(colors: List[str], brand: str, model: str) -> List[str]:
-    brand_lower = (brand or "").lower()
-    model_key = compact_key(model or "")
+    # Handle NaN/None values from pandas
+    if pd.isna(brand) or brand is None:
+        brand = ""
+    if pd.isna(model) or model is None:
+        model = ""
+    
+    brand_lower = str(brand).lower() if brand else ""
+    model_key = compact_key(str(model)) if model else ""
+    brand_key = compact_key(str(brand)) if brand else ""
 
     NON_COLOR_WORDS = {
         "present", "special", "edition", "custom", "style", "fairing", "fairings",
         "kit", "bodywork", "set", "complete", "full", "panels", "bull",
+        "motorcycle", "race", "racing", "carbon", "sticker", "decal",
     }
+    
+    # Common brand/model words that might be extracted as colors
+    BRAND_MODEL_WORDS = {
+        "honda", "yamaha", "kawasaki", "suzuki", "ducati", "bmw", "triumph",
+        "ktm", "aprilia", "ninja", "cbr", "gsx", "zx", "r1", "r6", "f3",
+        "panigale", "fireblade", "katana", "firestorm",
+    }
+    
+    # Known color words - these should NEVER be removed (comprehensive CSS colors)
+    KNOWN_COLOR_WORDS = set(CSS_COLOR_NAMES)
+    KNOWN_COLOR_PHRASES = {p.lower() for p in COLOR_PHRASES}
 
     cleaned: List[str] = []
     for c in colors:
         c_low = c.lower()
-        if c_low == brand_lower:
-            continue
         ck = compact_key(c)
-        if ck and model_key and (ck == model_key or ck in model_key or model_key in ck):
+        
+        # NEVER remove if it's a known color word or phrase
+        if c_low in KNOWN_COLOR_WORDS or c_low in KNOWN_COLOR_PHRASES:
+            cleaned.append(c)
             continue
+        
+        # NEVER remove if it contains a known color word (e.g., "Deep Black", "Pearl White")
+        contains_color = False
+        for color_word in KNOWN_COLOR_WORDS:
+            if color_word in c_low:
+                contains_color = True
+                break
+        if contains_color:
+            cleaned.append(c)
+            continue
+        
+        # Skip if it's the brand name (exact match only)
+        if c_low == brand_lower or ck == brand_key:
+            continue
+            
+        # Skip if it matches model - but be more careful (only if it's clearly a model match)
+        if model_key and len(model_key) >= 4:
+            # Only remove if the color key is a substantial substring of model (not vice versa)
+            # This prevents removing "Green" when model is "ZX14R" (ZX14R doesn't contain "green")
+            if len(ck) >= 4 and ck in model_key:
+                # But don't remove if it's a known color
+                if c_low not in KNOWN_COLOR_WORDS:
+                    continue
+        
+        # Skip common brand/model words (but not if they're colors)
+        if c_low in BRAND_MODEL_WORDS and c_low not in KNOWN_COLOR_WORDS:
+            continue
+            
+        # Skip if it's a known non-color word
         if c_low in NON_COLOR_WORDS:
             continue
+        
+        # Skip single letters or very short non-color words
+        if len(c) <= 2 and c_low not in ["red", "blue"]:
+            continue
+        
+        # Skip if it looks like a model number (all caps with numbers, like "ZX14R", "CBR600F3")
+        # But allow if it contains a color word
+        if re.match(r"^[A-Z]+\d+[A-Z]*$", c) and len(c) >= 4:
+            has_color_in_it = any(cw in c_low for cw in KNOWN_COLOR_WORDS)
+            if not has_color_in_it:
+                continue
+        
+        # Skip standalone modifiers that are part of phrases (e.g., "Pearl" when "Pearl White" exists)
+        if c_low in ["pearl", "gloss", "matte", "metallic", "candy", "deep", "solid", "bright", "baby", "plasma", "pure", "extreme"]:
+            # Check if there's a phrase containing this modifier
+            has_phrase = False
+            for other_color in colors:
+                if other_color != c and c_low in other_color.lower() and len(other_color) > len(c):
+                    has_phrase = True
+                    break
+            if has_phrase:
+                continue
+        
         cleaned.append(c)
     return cleaned
 
@@ -1142,10 +1439,19 @@ def process_feeds(
         colors, styles = extract_colors_and_style(title_clean)
         colors = clean_color_list(colors, brand, model)
         
-        # If no colors but we have styles (like "Unpainted"), use styles as colors
+        # If no colors but we have styles (like "Unpainted", "Blazin Flame", etc.), use styles as colors
         if len(colors) == 0 and len(styles) > 0:
-            # Check if any style is color-like (Unpainted, etc.)
-            color_like_styles = [s for s in styles if s.lower() in ["unpainted", "unpainted fairings"]]
+            # Check if any style is color-like or could serve as color
+            color_like_styles = []
+            for s in styles:
+                s_low = s.lower()
+                # Unpainted is definitely a color
+                if "unpainted" in s_low:
+                    color_like_styles.append(s)
+                # Special styles that can serve as colors (flame, joes, castrol, extreme, leila, etc.)
+                elif any(word in s_low for word in ["flame", "joes", "castrol", "extreme", "leila", "blazin", "smokin"]):
+                    color_like_styles.append(s)
+            
             if color_like_styles:
                 colors = color_like_styles
                 color_list_str = ", ".join(colors)

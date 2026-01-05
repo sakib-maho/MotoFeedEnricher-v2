@@ -144,6 +144,11 @@ ENV/
 env.bak/
 venv.bak/
 
+# Large data files
+*.xlsx
+*.csv
+!data/*.csv
+
 # Spyder project settings
 .spyderproject
 .spyproject
